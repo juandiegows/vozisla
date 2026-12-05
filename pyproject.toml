@@ -33,7 +33,7 @@ Changelog = "https://github.com/juandiegows/vozisla/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 # DLL de CUDA para CTranslate2 (~2 GB). El instalador solo las descarga si hay GPU NVIDIA; sin ellas usa CPU.
 cuda = ["nvidia-cublas-cu12>=12.4,<13", "nvidia-cudnn-cu12>=9,<10"]
-dev = ["pytest>=8,<9"]
+dev = ["pytest>=9.0.3,<10"]
 
 [project.gui-scripts]
 vozisla = "vozisla.app:main"
@@ -48,6 +48,9 @@ packages = ["src/vozisla"]
 [tool.uv]
 # Solo versiones de terceros con al menos ~2 semanas de publicadas (regla del toolkit)
 exclude-newer = "2026-11-20T00:00:00Z"
+# Excepción por seguridad: filelock 4.3.0 (22-nov) corrige avisos de Dependabot; dependencia indirecta de huggingface-hub
+exclude-newer-package = { filelock = "2026-11-23T00:00:00Z" }
+constraint-dependencies = ["filelock>=4.3.0"]
 # Asegura wheels de Windows para las DLL de CUDA
 required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
 

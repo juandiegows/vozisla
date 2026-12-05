@@ -26,6 +26,10 @@ Pensada para equipos modestos.
   RedirectionGuard de Inno Setup se heredaba y bloqueaba el enlace que uv crea para Python. Se desactiva (el
   instalador no usa administrador, así que no protegía nada) y se guarda un registro en `instalacion.log`.
 - En instalación silenciosa, un fallo de dependencias ya no deja el instalador esperando una tecla.
+- La desinstalación borra también `instalacion.log`.
+
+### Seguridad
+- `filelock` 4.3.0 (dependencia indirecta) corrige 30 avisos de Dependabot; `pytest` 9.2.0 en desarrollo.
 
 ## [0.1.0] - 2026-12-04
 
