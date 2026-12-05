@@ -33,7 +33,7 @@ Changelog = "https://github.com/juandiegows/vozisla/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 # DLL de CUDA para CTranslate2 (~2 GB). El instalador solo las descarga si hay GPU NVIDIA; sin ellas usa CPU.
 cuda = ["nvidia-cublas-cu12>=12.4,<13", "nvidia-cudnn-cu12>=9,<10"]
-dev = ["pytest>=8,<9"]
+dev = ["pytest>=8,<10"]
 
 [project.gui-scripts]
 vozisla = "vozisla.app:main"
