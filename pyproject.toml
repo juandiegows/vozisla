@@ -3,6 +3,17 @@ name = "vozisla"
 version = "0.1.0"
 description = "Dictado y transcripción de voz a texto con modo isla (Whisper en GPU)"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Juan Diego Mejía Maestre" }]
+keywords = ["whisper", "speech-to-text", "dictation", "transcription", "windows", "cuda"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Win32 (MS Windows)",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "PySide6>=6.8,<7",
@@ -15,6 +26,11 @@ dependencies = [
     "nvidia-cublas-cu12>=12.4,<13",
     "nvidia-cudnn-cu12>=9,<10",
 ]
+
+[project.urls]
+Homepage = "https://github.com/juandiegows/vozisla"
+Issues = "https://github.com/juandiegows/vozisla/issues"
+Changelog = "https://github.com/juandiegows/vozisla/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]

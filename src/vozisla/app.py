@@ -309,6 +309,11 @@ def main() -> None:
     app.setStyle("Fusion")
     if _already_running():
         return
+    mutex = None
+    if sys.platform == "win32":  # el instalador (AppMutex) lo usa para pedir cerrar VozIsla antes de actualizar
+        import ctypes
+
+        mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "VozIslaRunning")
 
     controller = Controller(app)
     app.setWindowIcon(controller.icon_idle)
@@ -327,7 +332,10 @@ def main() -> None:
 
     server.newConnection.connect(on_connection)
 
-    sys.exit(app.exec())
+    code = app.exec()
+    if mutex:
+        ctypes.windll.kernel32.CloseHandle(mutex)
+    sys.exit(code)
 
 
 if __name__ == "__main__":
