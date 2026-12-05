@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/img/isla.png" width="520" alt="Estados de la isla: reposo, grabando con texto en vivo, transcribiendo y resultado">
+  <img src="docs/img/modo-isla.png" width="820" alt="Modo isla: dictando dentro de un editor de notas con la isla arriba">
 </p>
 
 ## Qué hace
@@ -41,22 +41,68 @@ onda del micrófono y una vista previa del texto; al terminar se recoge sola.
 
 El punto de la isla en reposo indica el motor: verde = Whisper en GPU, ámbar = en CPU, gris = cargando.
 
+### Modo isla
+
+Para dictar sin salir de lo que estás haciendo. La isla cambia de forma según el momento: reposo (al pasar el
+ratón muestra el atajo y la ✕), grabando con la onda y el texto en vivo, transcribiendo y resultado con
+**Copiar / Abrir / Cerrar**.
+
 <p align="center">
-  <img src="docs/img/ventana.png" width="820" alt="Ventana principal con historial, editor y herramientas">
+  <img src="docs/img/isla.png" width="520" alt="Estados de la isla: reposo, grabando con texto en vivo, transcribiendo y resultado">
 </p>
+
+### Modo completo
+
+La ventana principal (clic en **Abrir** o en el icono de la bandeja) para revisar y editar: historial con
+búsqueda, editor con guardado automático, herramientas de texto y exportación. Arrastra un audio o video para
+transcribirlo.
+
+<p align="center">
+  <img src="docs/img/modo-completo.png" width="820" alt="Modo completo: ventana principal grabando con la isla arriba">
+</p>
+
+## Funciona en equipos modestos
+
+Con **Modelo: Automático** (por defecto) VozIsla mira tu equipo al arrancar y elige el modelo que va fluido:
+
+| Tu equipo | Modelo | Cómo corre |
+|---|---|---|
+| GPU NVIDIA con 5 GB o más | `large-v3-turbo` | GPU, float16, búsqueda amplia |
+| GPU NVIDIA de 3–4 GB | `large-v3-turbo` | GPU, int8 (la mitad de memoria) |
+| GPU NVIDIA de 2 GB | `small` | GPU, int8 |
+| Sin NVIDIA, 8+ hilos y 8+ GB de RAM | `small` | CPU int8 |
+| Sin NVIDIA, 4+ hilos y 4+ GB de RAM | `base` | CPU int8 |
+| Equipos más modestos | `tiny` | CPU int8 |
+
+En CPU usa búsqueda voraz y una vista previa más espaciada para no saturar el procesador; la transcripción
+final sigue siendo completa. Además:
+
+- **El instalador solo descarga CUDA si hay GPU NVIDIA**: sin ella baja ~200 MB en vez de ~1,5 GB.
+- La interfaz usa solo los módulos necesarios de Qt (PySide6-Essentials).
+- Puedes elegir otro modelo en **Ajustes**, que además muestra qué modelo está en uso y por qué.
+
+<p align="center">
+  <img src="docs/img/ajustes.png" width="460" alt="Ajustes: modelo automático y el motor en uso">
+</p>
+
+Referencia (7 s de audio en español, CPU de escritorio actual): `tiny` 0,3 s · `base` 0,9 s · `small` 1,2 s.
+En un portátil modesto espera de 3 a 5 veces más. Con GPU NVIDIA: 9,6 s de audio en ~0,3 s.
+
+Para forzar la CPU aunque haya GPU (diagnóstico): variable de entorno `VOZISLA_FORCE_CPU=1`.
 
 ## Instalar
 
 1. Descarga **`VozIsla-Setup-<versión>.exe`** de la [última versión](https://github.com/juandiegows/vozisla/releases/latest).
 2. Ejecútalo. Se instala solo para tu usuario (no pide administrador) en `%LOCALAPPDATA%\Programs\VozIsla`.
-3. Durante la instalación se descargan Python 3.12, Whisper y las librerías de CUDA (**≈2,5 GB**, versiones
-   fijadas en `uv.lock`). La primera vez que dictes se descarga el modelo `large-v3-turbo` (**≈1,6 GB**).
+3. Durante la instalación se descargan Python 3.12 y Whisper (**≈200 MB**), más las librerías de CUDA si
+   tienes GPU NVIDIA (**≈1,5 GB** en total, 2,5 GB ya instalado). Versiones fijadas en `uv.lock`. La primera vez que dictes se
+   descarga el modelo elegido para tu equipo (de 75 MB con `tiny` a 1,6 GB con `large-v3-turbo`).
 
 > Windows SmartScreen puede advertir que el instalador no está firmado: «Más información» → «Ejecutar de todas
 > formas». Puedes comprobar el archivo con el `SHA256` publicado junto a cada versión.
 
-**Requisitos:** Windows 10/11 de 64 bits, ~5 GB libres y un micrófono. Una GPU NVIDIA reciente lo hace casi
-instantáneo (9 s de audio en ~0,3 s en una RTX 5060 Ti); sin GPU funciona en CPU, más lento.
+**Requisitos:** Windows 10/11 de 64 bits, micrófono y espacio libre: ~1 GB sin GPU NVIDIA, ~5 GB con ella.
+Funciona desde 4 GB de RAM; una GPU NVIDIA lo hace casi instantáneo.
 
 Para desinstalar: Configuración → Aplicaciones → VozIsla. Tus datos (`%LOCALAPPDATA%\VozIsla`) y el modelo
 (caché de Hugging Face) se conservan; bórralos a mano si no los quieres.
@@ -82,7 +128,7 @@ Requiere [uv](https://docs.astral.sh/uv/).
 ```powershell
 git clone https://github.com/juandiegows/vozisla
 cd vozisla
-uv sync --extra dev            # .venv con las versiones de uv.lock
+uv sync --extra dev --extra cuda  # .venv con las versiones de uv.lock (sin NVIDIA: quita --extra cuda)
 uv run vozisla                 # o doble clic en VozIsla.cmd
 uv run pytest -q               # pruebas
 pwsh -File installer\build.ps1 # instalador en dist\ (requiere Inno Setup 6)
@@ -93,6 +139,7 @@ pwsh -File installer\build.ps1 # instalador en dist\ (requiere Inno Setup 6)
 | `island.py` | Isla flotante: estados, animación, arrastre |
 | `window.py` | Ventana principal, historial, exportación y ajustes |
 | `engine.py` | Whisper en un hilo propio (GPU → CPU si falla) |
+| `hardware.py` | Detecta GPU/RAM/CPU y elige modelo y ajustes |
 | `audio.py` | Micrófono a 16 kHz, abierto fuera del hilo de la interfaz |
 | `history.py` | Historial en SQLite |
 | `textools.py` | Muletillas, limpieza, saneado para pegar, SRT/VTT/MD |

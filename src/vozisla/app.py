@@ -56,6 +56,7 @@ class Controller:
         self.pending_files = 0
 
         self.partial_timer = QTimer(interval=1300, timeout=self._push_partial)
+        self.preview_seconds = 24  # se ajusta al equipo cuando carga el modelo
         self.icon_idle, self.icon_rec = make_icon(False), make_icon(True)
 
         # Menú compartido por bandeja e isla
@@ -154,7 +155,7 @@ class Controller:
 
     def _push_partial(self) -> None:
         if self.recorder.recording and not self.engine.busy:
-            self.engine.request_partial(self.session, self.recorder.snapshot(last_seconds=24))
+            self.engine.request_partial(self.session, self.recorder.snapshot(last_seconds=self.preview_seconds))
 
     def transcribe_files(self, files: list[str]) -> None:
         for f in files:
@@ -213,10 +214,14 @@ class Controller:
         self.window.status_label.setText(message)
 
     def _on_loaded(self, device: str, gpu: bool) -> None:
+        if self.engine.plan:
+            self.partial_timer.setInterval(self.engine.plan.preview_interval_ms)
+            self.preview_seconds = self.engine.plan.preview_seconds
         self.island.set_ready(True, gpu)
         self.window.status_label.setText(f"Listo · {device}")
-        if not gpu:
-            self.island.show_message("Whisper en CPU: CUDA no disponible (ver barra de estado)", error=True)
+        if not gpu and "CUDA no disponible" in device:
+            # Había GPU NVIDIA pero falló: avisar. En equipos sin NVIDIA usar CPU es lo esperado.
+            self.island.show_message("Whisper en CPU: la GPU no respondió (ver barra de estado)", error=True)
 
     # --- Ventana / ajustes ---
     def _copy_last(self) -> None:
@@ -254,7 +259,9 @@ class Controller:
         except Exception:  # noqa: BLE001
             devices = []
         old_hotkey, old_model = self.cfg.hotkey, self.cfg.model
-        dialog = SettingsDialog(self.cfg, devices, self.window if self.window.isVisible() else None)
+        plan = self.engine.plan
+        info = f"En uso: {self.engine.device} — {plan.reason}" if plan else "El modelo aún se está cargando…"
+        dialog = SettingsDialog(self.cfg, devices, self.window if self.window.isVisible() else None, info)
         if dialog.exec() != SettingsDialog.Accepted:
             return
         self.cfg.save()

@@ -12,15 +12,27 @@ set "UV_LINK_MODE=copy"
 rem Descargas grandes (cuBLAS/cuDNN ~1,2 GB): mas tiempo por archivo y menos en paralelo
 set "UV_HTTP_TIMEOUT=300"
 set "UV_CONCURRENT_DOWNLOADS=4"
+rem Registro para diagnosticar fallos de instalacion
+set "LOG=%APP%instalacion.log"
+
+rem Las librerias de CUDA (~2 GB) solo sirven con GPU NVIDIA: sin ella se omiten y Whisper usa la CPU
+set "EXTRAS="
+where nvidia-smi >nul 2>&1 && set "EXTRAS=--extra cuda"
 
 echo.
-echo  VozIsla: descargando Python, Whisper y las librerias de CUDA (aprox. 2,5 GB).
+if defined EXTRAS (
+    echo  VozIsla: GPU NVIDIA detectada. Descargando Python, Whisper y CUDA ^(aprox. 1,5 GB^).
+) else (
+    echo  VozIsla: sin GPU NVIDIA, se usara la CPU. Descargando Python y Whisper ^(aprox. 200 MB^).
+)
 echo  Puede tardar varios minutos segun tu conexion. No cierres esta ventana.
 echo.
 
 set INTENTO=1
 :sync
-"%APP%bin\uv.exe" sync --frozen --python 3.12 --project "%APP%."
+echo [%date% %time%] intento %INTENTO% (%EXTRAS%) >> "%LOG%"
+"%APP%bin\uv.exe" sync --frozen %EXTRAS% --python 3.12 --project "%APP%." 2>> "%LOG%"
+echo [%date% %time%] codigo %errorlevel% >> "%LOG%"
 if not errorlevel 1 goto ok
 if %INTENTO% geq 3 goto fallo
 set /a INTENTO+=1
@@ -33,7 +45,8 @@ goto sync
 echo.
 echo  ERROR: no se pudieron instalar las dependencias. Revisa tu conexion a internet
 echo  y vuelve a ejecutar "%APP%instalar-dependencias.cmd".
-pause
+echo  Detalle del error: "%LOG%"
+if /i not "%~1"=="silencioso" pause
 exit /b 1
 
 :ok

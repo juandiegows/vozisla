@@ -68,3 +68,27 @@ def test_config_ida_y_vuelta(tmp_path):
 def test_sanitize_for_paste_una_linea_sin_controles():
     raw = "rm -rf x\n\r echo‮ hola\x07\t mundo​"
     assert textools.sanitize_for_paste(raw) == "rm -rf x echo hola mundo"
+
+
+def test_plan_segun_hardware():
+    from vozisla.hardware import Hardware, plan
+
+    gpu = plan(Hardware(gpu_name="RTX", vram_gb=16, ram_gb=32, threads=16))
+    assert (gpu.model, gpu.device, gpu.compute_type, gpu.beam_size) == ("large-v3-turbo", "cuda", "float16", 5)
+    assert plan(Hardware(gpu_name="GTX", vram_gb=4, ram_gb=16, threads=8)).compute_type == "int8_float16"
+    assert plan(Hardware(gpu_name="MX", vram_gb=2, ram_gb=8, threads=8)).model == "small"
+    assert plan(Hardware(ram_gb=16, threads=12)).model == "small"
+    modesto = plan(Hardware(ram_gb=4, threads=4))
+    assert (modesto.model, modesto.device, modesto.compute_type, modesto.beam_size) == ("base", "cpu", "int8", 1)
+    viejo = plan(Hardware(ram_gb=3, threads=2))
+    assert viejo.model == "tiny" and viejo.preview_interval_ms >= 6000
+    # Elección manual respetada, ajustes según el equipo
+    assert plan(Hardware(ram_gb=3, threads=2), "small").model == "small"
+
+
+def test_config_migra_modelo_por_defecto_de_0_1(tmp_path):
+    path = tmp_path / "c.json"
+    path.write_text('{"model": "large-v3-turbo"}', encoding="utf-8")
+    assert Config.load(path).model == "auto"
+    path.write_text('{"model": "large-v3-turbo", "config_version": 2}', encoding="utf-8")
+    assert Config.load(path).model == "large-v3-turbo"  # elección explícita en 0.2+ se respeta

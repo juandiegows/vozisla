@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog,
                                QSplitter, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
 from vozisla import textools
-from vozisla.config import LANGUAGES, MODELS, Config
+from vozisla.config import LANGUAGES, MODEL_LABELS, MODELS, Config
 from vozisla.history import History
 from vozisla.winutil import parse_hotkey, set_clipboard_text, set_startup, startup_enabled
 
@@ -133,7 +133,7 @@ class HistoryDelegate(QStyledItemDelegate):
 
 
 class SettingsDialog(QDialog):
-    def __init__(self, cfg: Config, devices: list[tuple[int, str]], parent=None) -> None:
+    def __init__(self, cfg: Config, devices: list[tuple[int, str]], parent=None, engine_info: str = "") -> None:
         super().__init__(parent)
         self.setWindowTitle("Ajustes · VozIsla")
         self.setMinimumWidth(460)
@@ -141,9 +141,13 @@ class SettingsDialog(QDialog):
         form = QFormLayout(self)
 
         self.model = QComboBox()
-        self.model.addItems(MODELS)
-        self.model.setCurrentText(cfg.model)
+        for name in MODELS:
+            self.model.addItem(MODEL_LABELS.get(name, name), name)
+        self.model.setCurrentIndex(max(0, self.model.findData(cfg.model)))
         form.addRow("Modelo Whisper", self.model)
+        if engine_info:
+            info = QLabel(engine_info, objectName="muted", wordWrap=True)
+            form.addRow("", info)
 
         self.language = QComboBox()
         for code, name in LANGUAGES.items():
@@ -193,7 +197,7 @@ class SettingsDialog(QDialog):
             QMessageBox.warning(self, "Atajo no válido", str(exc))
             return
         c = self._cfg
-        c.model, c.language, c.hotkey = self.model.currentText(), self.language.currentData(), combo
+        c.model, c.language, c.hotkey = self.model.currentData(), self.language.currentData(), combo
         c.input_device = self.device.currentData()
         c.translate, c.auto_paste, c.live_preview = (self.translate.isChecked(), self.auto_paste.isChecked(),
                                                      self.live.isChecked())

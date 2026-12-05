@@ -1,6 +1,6 @@
 [project]
 name = "vozisla"
-version = "0.1.0"
+version = "0.2.0"
 description = "Dictado y transcripción de voz a texto con modo isla (Whisper en GPU)"
 readme = "README.md"
 license = "MIT"
@@ -16,15 +16,13 @@ classifiers = [
 ]
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "PySide6>=6.8,<7",
+    # Solo QtCore/QtGui/QtWidgets/QtNetwork: Essentials evita ~400 MB de Addons/WebEngine
+    "PySide6-Essentials>=6.8,<7",
     "faster-whisper>=1.1,<2",
     "sounddevice>=0.5,<1",
     "numpy>=1.26,<3",
     # PyAV 19 quitó metadata_errors, que faster-whisper 1.2.x aún usa al decodificar archivos
     "av>=14,<19",
-    # DLL de CUDA para CTranslate2 (Whisper en la RTX); sin ellas cae a CPU y lo avisa
-    "nvidia-cublas-cu12>=12.4,<13",
-    "nvidia-cudnn-cu12>=9,<10",
 ]
 
 [project.urls]
@@ -33,6 +31,8 @@ Issues = "https://github.com/juandiegows/vozisla/issues"
 Changelog = "https://github.com/juandiegows/vozisla/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
+# DLL de CUDA para CTranslate2 (~2 GB). El instalador solo las descarga si hay GPU NVIDIA; sin ellas usa CPU.
+cuda = ["nvidia-cublas-cu12>=12.4,<13", "nvidia-cudnn-cu12>=9,<10"]
 dev = ["pytest>=8,<9"]
 
 [project.gui-scripts]

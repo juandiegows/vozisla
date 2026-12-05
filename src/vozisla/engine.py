@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, Signal
 
 from vozisla.audio import SAMPLE_RATE
 from vozisla.config import Config
+from vozisla.hardware import Hardware, Plan, detect, plan
 from vozisla.textools import join_segments
 
 log = logging.getLogger(__name__)
@@ -44,7 +45,9 @@ class Engine(QObject):
         self._cfg = config
         self._jobs: queue.Queue = queue.Queue()
         self._model = None
-        self._model_name = ""
+        self._model_key: tuple = ()
+        self.hardware: Hardware | None = None
+        self.plan: Plan | None = None
         self.device = ""
         self.busy = False
         self._thread = threading.Thread(target=self._run, daemon=True, name="whisper")
@@ -90,25 +93,46 @@ class Engine(QObject):
                 self.busy = False
 
     def _ensure_model(self):
-        name = self._cfg.model
-        if self._model is not None and self._model_name == name:
+        if self.hardware is None:
+            self.hardware = detect()
+            log.info("Hardware: %s", self.hardware)
+        p = plan(self.hardware, self._cfg.model)
+        key = (p.model, p.device, p.compute_type)
+        if self._model is not None and self._model_key == key:
             return self._model
         self._model = None
-        _prepare_cuda()
+        if p.device == "cuda":
+            _prepare_cuda()
         from faster_whisper import WhisperModel
 
-        self.status.emit(f"Cargando {name}… (la primera vez se descarga)")
+        self.status.emit(f"Cargando {p.model}… (la primera vez se descarga)")
+        note = ""
         try:
-            model = WhisperModel(name, device="cuda", compute_type="float16")
+            model = self._load(WhisperModel, p)
+        except Exception as exc:  # noqa: BLE001
+            if p.device != "cuda":
+                raise
+            log.warning("CUDA no disponible, uso CPU: %s", exc)
+            self.hardware = Hardware(ram_gb=self.hardware.ram_gb, threads=self.hardware.threads)
+            p = plan(self.hardware, self._cfg.model)
+            model = self._load(WhisperModel, p)
+            note = f" (CUDA no disponible: {exc})"
+            key = (p.model, p.device, p.compute_type)
+        gpu = p.device == "cuda"
+        self.plan, self._model, self._model_key = p, model, key
+        self.device = f"{p.model} · {'GPU CUDA' if gpu else 'CPU'} {p.compute_type}{note}"
+        log.info("Modelo listo: %s — %s", self.device, p.reason)
+        self.loaded.emit(self.device, gpu)
+        return model
+
+    def _load(self, whisper_model, p: Plan):
+        threads = self.hardware.threads if self.hardware else 1
+        # En CPU: un hilo por núcleo físico aprox., dejando aire a la interfaz y al audio
+        cpu_threads = max(1, min(8, threads // 2 if threads >= 4 else threads))
+        model = whisper_model(p.model, device=p.device, compute_type=p.compute_type, cpu_threads=cpu_threads)
+        if p.device == "cuda":
             # Calentamiento: si falta cuDNN/cuBLAS el error salta aquí y no en el primer dictado
             list(model.transcribe(np.zeros(SAMPLE_RATE, dtype=np.float32), language="es", beam_size=1)[0])
-            self.device, gpu = f"{name} · GPU CUDA float16", True
-        except Exception as exc:  # noqa: BLE001
-            log.warning("CUDA no disponible, uso CPU: %s", exc)
-            model = WhisperModel(name, device="cpu", compute_type="int8")
-            self.device, gpu = f"{name} · CPU int8 (CUDA no disponible: {exc})", False
-        self._model, self._model_name = model, name
-        self.loaded.emit(self.device, gpu)
         return model
 
     def _options(self) -> dict:
@@ -127,7 +151,7 @@ class Engine(QObject):
     def _full(self, model, source, meta: dict) -> None:
         start = time.perf_counter()
         self.progress.emit(0.0)
-        segments, info = model.transcribe(source, beam_size=5, vad_filter=True,
+        segments, info = model.transcribe(source, beam_size=self.plan.beam_size if self.plan else 5, vad_filter=True,
                                           vad_parameters={"min_silence_duration_ms": 500}, **self._options())
         rows = []
         for seg in segments:

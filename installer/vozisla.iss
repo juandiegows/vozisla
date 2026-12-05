@@ -19,6 +19,10 @@ DefaultDirName={localappdata}\Programs\VozIsla
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
+; Inno 6.7 activa RedirectionGuard y los procesos hijos lo heredan: bloquea el enlace (junction) que uv crea
+; para Python y la instalación de dependencias falla (error 448). Protege contra escaladas de privilegios, que
+; aquí no aplican: el instalador corre sin administrador, en la carpeta del propio usuario.
+RedirectionGuard=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -57,7 +61,8 @@ Name: "{autoprograms}\VozIsla"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Par
 Name: "{autodesktop}\VozIsla"; Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: "-P -m vozisla"; WorkingDir: "{app}"; IconFilename: "{app}\vozisla.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\instalar-dependencias.cmd"; WorkingDir: "{app}"; StatusMsg: "Descargando Python, Whisper y CUDA (≈2,5 GB)…"; Flags: waituntilterminated
+Filename: "{app}\instalar-dependencias.cmd"; WorkingDir: "{app}"; StatusMsg: "Descargando Python y Whisper (≈200 MB; ≈1,5 GB con GPU NVIDIA)…"; Flags: waituntilterminated; Check: not WizardSilent
+Filename: "{app}\instalar-dependencias.cmd"; Parameters: "silencioso"; WorkingDir: "{app}"; StatusMsg: "Descargando Python y Whisper (≈200 MB; ≈1,5 GB con GPU NVIDIA)…"; Flags: waituntilterminated runhidden; Check: WizardSilent
 Filename: "{app}\.venv\Scripts\pythonw.exe"; Parameters: "-P -m vozisla"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,VozIsla}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
